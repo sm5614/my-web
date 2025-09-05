@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SINGLE ASSOCIATION - Real-Time Meal Tracker</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;padding:12px;background:#f5f7fa;color:#333;line-height:1.6}
+
+    .header-container{display:flex;flex-direction:column;align-items:center;margin-bottom:15px;background:linear-gradient(135deg,#6e8efb,#a777e3);padding:15px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.1);color:#fff;text-align:center;position:relative}
+    .datetime-box{margin-top:10px;border:2px solid rgba(255,255,255,0.3);border-radius:8px;padding:8px;width:100%;max-width:180px;text-align:center;background:rgba(255,255,255,0.15);backdrop-filter: blur(5px)}
+    .main-title{font-size:24px;font-weight:700;margin:5px 0;color:#fff;text-shadow:1px 1px 3px rgba(0,0,0,0.2)}
+    .sub-title{font-size:16px;margin:5px 0;color:rgba(255,255,255,0.9);font-weight:500}
+
+    .tables-container{display:flex;flex-direction:column;gap:15px;margin-bottom:15px}
+    .table-container{width:100%;overflow-x:auto}
+    table{border-collapse:collapse;width:100%;margin-bottom:15px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.1);border-radius:8px;overflow:hidden;font-size:14px}
+    th,td{border:1px solid #e0e0e0;padding:6px;text-align:center;min-width:40px}
+    th{background:#4a6cf7;color:#fff;font-weight:600;position:sticky;top:0}
+    tr:nth-child(even){background:#f8f9ff}
+    .day-total{background:#e3f2fd;font-weight:700}
+
+    input[type="checkbox"]{-webkit-appearance:none;-moz-appearance:none;appearance:none;width:20px;height:20px;border:1px solid #999;border-radius:4px;cursor:pointer;transition:all .2s;display:inline-block;vertical-align:middle}
+    input[type="checkbox"]:checked{background:#4caf50;border-color:#4caf50}
+    input[type="checkbox"]:not(:checked){background:#ff6b6b;border-color:#ff6b6b}
+    input[type="checkbox"]:disabled{opacity:.7;cursor:not-allowed}
+
+    input[type="number"]{width:80px;padding:6px;border:1px solid #ddd;border-radius:4px;text-align:center}
+
+    .button-container{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:15px 0}
+    button{padding:8px 15px;border:none;border-radius:6px;cursor:pointer;font-weight:600;transition:all .3s;box-shadow:0 2px 5px rgba(0,0,0,0.1);font-size:14px}
+    #logoutBtn{background:#ff9800;color:#fff;position:fixed;top:10px;left:10px;z-index:1000;padding:6px 12px}
+
+    .table-title{font-size:16px;font-weight:600;color:#4a6cf7;margin-bottom:8px;text-align:center}
+    .hidden{display:none}
+
+    /* Manager-specific layout */
+    .manager-wrap{max-width:1400px;margin:0 auto;padding:20px;position:relative}
+    .manager-header{display:flex;flex-direction:row;align-items:center;margin-bottom:20px;background:linear-gradient(135deg,#6e8efb,#a777e3);padding:20px;border-radius:10px;color:#fff}
+    .manager-datetime{margin:10px auto;border:2px solid rgba(255,255,255,.3);border-radius:8px;padding:10px;width:180px;text-align:center;background:rgba(255,255,255,0.15);backdrop-filter: blur(5px)}
+    .main-table-container{margin-bottom:20px}
+    .tables-row{display:flex;flex-direction:column;gap:20px}
+
+    /* Notice board styles */
+    .notice-wrap{width:100%;margin-bottom:12px;overflow:hidden;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.08);padding:8px 12px;display:flex;align-items:center}
+    .notice-label{font-weight:700;color:#8B0000;margin-right:8px;white-space:nowrap}
+    .notice-display{flex:1;overflow:hidden;height:44px;position:relative}
+    .notice-text{white-space:nowrap;font-size:20px;color:#8B0000;font-weight:800;position:absolute;right:0;top:50%;transform:translateY(-50%)}
+    
+    @keyframes slide-left {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* today's row styling */
+    .today-row{background:#f3e8ff !important}
+    .today-total{font-weight:800;font-size:20px;color:#8B0000;animation: blink 1s step-end infinite}
+    @keyframes blink{50%{opacity:0}100%{opacity:1}}
+
+    @media (min-width:768px){.main-title{font-size:28px}body{padding:15px}}
+  </style>
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="loginBox" style="display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;padding:22px;border-radius:10px;box-shadow:0 6px 26px rgba(0,0,0,0.18);z-index:2000;width:380px">
+    <h3 style="text-align:center;margin-bottom:8px;color:#4a6cf7">Login</h3>
+    <input id="loginUser" type="text" placeholder="Username" style="width:100%;padding:10px;margin:6px 0;border:1px solid #ddd;border-radius:6px">
+    <input id="loginPass" type="password" placeholder="Password" style="width:100%;padding:10px;margin:6px 0;border:1px solid #ddd;border-radius:6px">
+    <div style="margin-top:10px">
+      <button id="loginBtn" style="width:100%;background:#4a6cf7;color:#fff;padding:10px">Login</button>
+    </div>
+    <p id="loginErr" style="color:#ff6b6b;text-align:center;margin-top:8px;display:none">Invalid username or password</p>
+    <p style="font-size:12px;color:#666;margin-top:8px;text-align:center">Examples: <code>polash</code>, <code>anis</code> or <code>manager</code></p>
+  </div>
+
+  <!-- MEMBER UI -->
+  <div id="memberUI" class="hidden">
+    <button id="mem_logout" style="background:#ff9800;color:#fff;border:none;padding:6px 12px;border-radius:6px;position:fixed;top:10px;left:10px;z-index:1100">Logout</button>
+
+    <!-- NOTICE BOARD -->
+    <div class="notice-wrap" id="noticeWrap_member">
+      <div class="notice-label">NOTICE</div>
+      <div class="notice-display" id="noticeDisplay_member">
+        <div id="noticeText_member" class="notice-text"></div>
+      </div>
+    </div>
+
+    <div class="header-container">
+      <div class="header-content">
+        <h1 class="main-title">SINGLE ASSOCIATION</h1>
+        <h2 class="sub-title" id="memSub">Meal Tracker</h2>
+        <div class="datetime-box">
+          <div class="time" id="memTime">00:00:00</div>
+          <div class="date" id="memDate">January 1, 2023</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tables-container">
+      <div class="table-container">
+        <div class="table-title">Today's Meal (<span id="memTodayDate"></span>)</div>
+        <table id="memTodayTable">
+          <thead><tr><th>Meal Type</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Breakfast</td><td><input type="checkbox" id="mem_cb_b"></td></tr>
+            <tr><td>Lunch</td><td><input type="checkbox" id="mem_cb_l"></td></tr>
+            <tr><td>Dinner</td><td><input type="checkbox" id="mem_cb_d"></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-container">
+        <div class="table-title">Daily Meal Count</div>
+        <table id="memDailyCount">
+          <thead><tr><th>Date</th><th>Breakfast</th><th>Lunch</th><th>Dinner</th><th>Row Total</th></tr></thead>
+          <tbody id="memDailyCountBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="table-title">Meal Calculation Summary</div>
+    <table id="memCalcTable">
+      <thead><tr><th>SL</th><th>Member</th><th>Meals</th><th>Rate</th><th>Amount</th><th>Other</th><th>Total</th><th>Bazar</th><th>Balance</th></tr></thead>
+      <tbody id="memCalcBody"></tbody>
+    </table>
+  </div>
+
+  <!-- MANAGER UI -->
+  <div id="managerUI" class="hidden manager-wrap">
+    <button id="mgr_logout" style="background:#ff9800;color:#fff;border:none;padding:6px 12px;border-radius:6px;position:fixed;top:10px;left:10px;z-index:1100">Logout</button>
+
+    <!-- NOTICE BOARD WITH EDIT CONTROLS -->
+    <div class="notice-wrap" id="noticeWrap_manager">
+      <div class="notice-label">NOTICE</div>
+      <div class="notice-display" id="noticeDisplay_manager">
+        <div id="noticeText_manager" class="notice-text"></div>
+      </div>
+      <div class="notice-edit-controls" id="noticeControls">
+        <input id="noticeInput" class="notice-input" placeholder="Write notice (English/Bangla allowed)">
+        <button id="noticeSave" style="background:#4a6cf7;color:#fff;padding:8px;border-radius:6px">Save</button>
+        <button id="noticeClear" style="background:#ff6b6b;color:#fff;padding:8px;border-radius:6px">Clear</button>
+      </div>
+    </div>
+
+    <div class="manager-header">
+      <div style="width:100%;text-align:center;">
+        <h1 class="main-title">SINGLE ASSOCIATION</h1>
+        <h2 class="sub-title" id="mgrSub">MD SHAMIM HASAN</h2>
+        <div class="month-title" id="mgrMonth"></div>
+        <div class="manager-datetime" id="mgrDateBox">
+          <div class="time" id="mgrTime">00:00:00</div>
+          <div class="date" id="mgrDate">January 1, 2023</div>
+          <div class="day" id="mgrDay">Sunday</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin:16px 0;">
+      <button id="mgrReset" style="background:#ff6b6b;color:#fff;padding:10px 18px;border-radius:6px">Reset All Data</button>
+      <button id="mgrChangeName" style="background:#4a6cf7;color:#fff;padding:10px 18px;border-radius:6px">Change Manager Name</button>
+      <button id="mgrDownload" style="background:#4a6cf7;color:#fff;padding:10px 18px;border-radius:6px">Download PDF</button>
+    </div>
+
+    <div class="tables-row">
+      <div class="main-table-container">
+        <div class="table-title">Meal Tracking Sheet (Days 1..30)</div>
+        <div style="overflow:auto;">
+          <table id="mgrMealTable"></table>
+        </div>
+      </div>
+
+      <div class="count-table-container">
+        <div class="table-title">Daily Meal Count</div>
+        <table id="mgrDailyCount">
+          <thead><tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Dinner</th><th>Row Total</th></tr></thead>
+          <tbody id="mgrDailyCountBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="table-title">Meal Calculation Summary</div>
+    <table id="mgrCalcTable">
+      <thead><tr><th>SL</th><th>Member</th><th>Meal Count</th><th>Meal Rate</th><th>Multiply</th><th>Other</th><th>Total</th><th>Bazar</th><th>Result</th></tr></thead>
+      <tbody id="mgrCalcBody"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="4">Total</td>
+          <td id="mgr_totalMultiply">0.00</td>
+          <td id="mgr_totalOther">0.00</td>
+          <td id="mgr_totalSum">0.00</td>
+          <td id="mgr_totalBazar">0.00</td>
+          <td id="mgr_totalResult">0.00</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- PASSWORD DIALOG -->
+  <div id="mgrPassDialog" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;padding:18px;border-radius:8px;z-index:2000;box-shadow:0 6px 24px rgba(0,0,0,0.2);width:320px">
+    <h3 style="color:#4a6cf7;margin-bottom:8px">Enter Manager Password to Reset</h3>
+    <input id="mgrPass" type="password" placeholder="Password" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px">
+    <div style="margin-top:10px;text-align:right">
+      <button id="mgrPassOk" style="background:#4a6cf7;color:#fff;padding:8px 12px;border-radius:6px">Confirm</button>
+      <button id="mgrPassCancel" style="background:#f5f5f5;padding:8px 12px;border-radius:6px;margin-left:8px">Cancel</button>
+    </div>
+    <p id="mgrPassErr" style="color:#ff6b6b;display:none;margin-top:8px">Incorrect password</p>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <script>
+    // Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyCHwZNxFYbhUAIpcQT1zR4EyCzSIW28t48",
+      authDomain: "meal-tracker-b86e4.firebaseapp.com",
+      databaseURL: "https://meal-tracker-b86e4-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "meal-tracker-b86e4",
+      storageBucket: "meal-tracker-b86e4.firebasestorage.app",
+      messagingSenderId: "953238949640",
+      appId: "1:953238949640:web:f66122083d6e1896fb26bd"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // Application Constants
+    const STORAGE_KEY = 'mess_meals_data';
+    const NOTICE_KEY = 'mess_notice_text';
+    const NAME_KEY = 'manager_display_name';
+    const MEMBER_NAMES = ["Anis","Rifat","Ripon","Mostakim (Boro)","Polash","Mostakim (Choto)","Kawser","Shamim","Abdur Rahim","Sani","New Member"];
+    const DAYS = 30;
+    const MEALS = ['Breakfast','Lunch','Dinner'];
+    const RESET_PASSWORD = "shamim5614";
+
+    const USERS = {
+      "anis": {password:"anis123", role:"member", memberId:1, name:"Anis"},
+      "rifat": {password:"rifat123", role:"member", memberId:2, name:"Rifat"},
+      "ripon": {password:"ripon123", role:"member", memberId:3, name:"Ripon"},
+      "mostakim1": {password:"mostakim123", role:"member", memberId:4, name:"Mostakim (Boro)"},
+      "polash": {password:"polash123", role:"member", memberId:5, name:"Polash"},
+      "mostakim2": {password:"mostakim123", role:"member", memberId:6, name:"Mostakim (Choto)"},
+      "kawser": {password:"kawser123", role:"member", memberId:7, name:"Kawser"},
+      "shamim": {password:"shamim123", role:"member", memberId:8, name:"Shamim"},
+      "rahim": {password:"rahim123", role:"member", memberId:9, name:"Abdur Rahim"},
+      "sani": {password:"sani123", role:"member", memberId:10, name:"Sani"},
+      "new": {password:"new123", role:"member", memberId:11, name:"New Member"},
+      "manager": {password:"admin123", role:"manager", memberId:0, name:"Manager"}
+    };
+
+    // Data Functions with Firebase + Local Storage fallback
+    function saveData(data) {
+      // Save to Firebase
+      database.ref('mealData').set(data)
+        .then(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)))
+        .catch(error => {
+          console.error("Firebase error:", error);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        });
+    }
+
+    function loadData(callback) {
+      // Try Firebase first
+      database.ref('mealData').on('value', (snapshot) => {
+        const firebaseData = snapshot.val();
+        if (firebaseData) {
+          callback(firebaseData);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(firebaseData));
+        } else {
+          // Fallback to local storage
+          try {
+            const localData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+            callback(localData);
+          } catch(e) {
+            callback({});
+          }
+        }
+      });
+    }
+
+    function saveNotice(txt) {
+      localStorage.setItem(NOTICE_KEY, txt);
+      database.ref('notice').set(txt);
+    }
+
+    function loadNotice(callback) {
+      database.ref('notice').on('value', (snapshot) => {
+        const firebaseNotice = snapshot.val();
+        if (firebaseNotice) {
+          callback(firebaseNotice);
+          localStorage.setItem(NOTICE_KEY, firebaseNotice);
+        } else {
+          callback(localStorage.getItem(NOTICE_KEY) || '');
+        }
+      });
+    }
+
+    function saveManagerName(name) {
+      localStorage.setItem(NAME_KEY, name);
+      database.ref('managerName').set(name);
+    }
+
+    function loadManagerName(callback) {
+      database.ref('managerName').on('value', (snapshot) => {
+        const firebaseName = snapshot.val();
+        if (firebaseName) {
+          callback(firebaseName);
+          localStorage.setItem(NAME_KEY, firebaseName);
+        } else {
+          callback(localStorage.getItem(NAME_KEY) || 'MD SHAMIM HASAN');
+        }
+      });
+    }
+
+    // Utility Functions
+    function k(day, m, meal) { return `${day}_${m}_${meal}`; }
+    function todayNum() { return new Date().getDate(); }
+
+    // Login System
+    let currentUser = null;
+    const loginBox = document.getElementById('loginBox');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginUser = document.getElementById('loginUser');
+    const loginPass = document.getElementById('loginPass');
+    const loginErr = document.getElementById('loginErr');
+
+    loginBtn.addEventListener('click', () => {
+      const u = (loginUser.value || '').trim().toLowerCase();
+      const p = (loginPass.value || '').trim();
+      
+      if (USERS[u] && USERS[u].password === p) {
+        currentUser = USERS[u];
+        loginBox.style.display = 'none';
+        
+        if (currentUser.role === 'manager') {
+          initManagerUI();
+        } else {
+          initMemberUI();
+        }
+        
+        applyNoticeToAll();
+      } else {
+        loginErr.style.display = 'block';
+        setTimeout(() => loginErr.style.display = 'none', 2500);
+      }
+    });
+
+    loginPass.addEventListener('keypress', e => {
+      if (e.key === 'Enter') loginBtn.click();
+    });
+
+    // Notice Board Functions
+    function applyNoticeToAll() {
+      loadNotice((txt) => {
+        // Member notice
+        const nm = document.getElementById('noticeText_member');
+        const ndm = document.getElementById('noticeDisplay_member');
+        if (nm) {
+          nm.textContent = txt;
+          startNoticeAnimation(nm, ndm);
+        }
+        
+        // Manager notice
+        const nmm = document.getElementById('noticeText_manager');
+        const ndmgr = document.getElementById('noticeDisplay_manager');
+        if (nmm) {
+          nmm.textContent = txt;
+          startNoticeAnimation(nmm, ndmgr);
+        }
+      });
+    }
+
+    function startNoticeAnimation(textEl, containerEl) {
+      if (!textEl || !containerEl) return;
+      
+      textEl.style.animation = 'none';
+      requestAnimationFrame(() => {
+        const cw = containerEl.clientWidth || 300;
+        const tw = textEl.scrollWidth || textEl.clientWidth || 100;
+        textEl.style.right = '0';
+        const distance = cw + tw + 40;
+        const speed = 40;
+        const duration = Math.max(6, distance / speed);
+        textEl.style.animation = `slide-left ${duration}s linear infinite`;
+      });
+    }
+
+    /* ========== MEMBER UI ========== */
+    function initMemberUI() {
+      document.getElementById('memberUI').classList.remove('hidden');
+      document.getElementById('memSub').textContent = currentUser.name;
+      
+      // Logout
+      document.getElementById('mem_logout').addEventListener('click', () => location.reload());
+
+      // Time Update
+      function updateTime() {
+        const now = new Date();
+        document.getElementById('memTime').textContent = now.toLocaleTimeString();
+        document.getElementById('memDate').textContent = now.toLocaleDateString();
+        document.getElementById('memTodayDate').textContent = now.toLocaleDateString();
+      }
+      updateTime();
+      setInterval(updateTime, 1000);
+
+      // Today's Meal Checkboxes
+      const cbB = document.getElementById('mem_cb_b');
+      const cbL = document.getElementById('mem_cb_l');
+      const cbD = document.getElementById('mem_cb_d');
+
+      function loadTodayState() {
+        loadData((data) => {
+          const d = todayNum();
+          const mid = currentUser.memberId;
+          const kB = k(d, mid, 'Breakfast');
+          const kL = k(d, mid, 'Lunch');
+          const kD = k(d, mid, 'Dinner');
+          
+          cbB.checked = !!data[kB];
+          cbL.checked = !!data[kL];
+          cbD.checked = !!data[kD];
+          
+          cbB.disabled = (kB in data);
+          cbL.disabled = (kL in data);
+          cbD.disabled = (kD in data);
+        });
+      }
+      loadTodayState();
+
+      // Checkbox Event Listeners
+      cbB.addEventListener('change', function() {
+        if (this.checked) {
+          memberSetMeal('Breakfast');
+          this.disabled = true;
+        }
+      });
+      
+      cbL.addEventListener('change', function() {
+        if (this.checked) {
+          memberSetMeal('Lunch');
+          this.disabled = true;
+        }
+      });
+      
+      cbD.addEventListener('change', function() {
+        if (this.checked) {
+          memberSetMeal('Dinner');
+          this.disabled = true;
+        }
+      });
+
+      function memberSetMeal(meal) {
+        loadData((data) => {
+          const d = todayNum();
+          const mid = currentUser.memberId;
+          data[k(d, mid, meal)] = true;
+          saveData(data);
+          renderMemberDailyCount();
+          renderMemberCalc();
+        });
+      }
+
+      // Render Daily Count
+      function renderMemberDailyCount() {
+        loadData((data) => {
+          const tbody = document.getElementById('memDailyCountBody');
+          tbody.innerHTML = '';
+          const year = (new Date()).getFullYear();
+          const month = (new Date()).getMonth();
+
+          for (let day = 1; day <= DAYS; day++) {
+            const tr = document.createElement('tr');
+            const dateObj = new Date(year, month, day);
+            const weekday = dateObj.toLocaleDateString(undefined, {weekday:'short'});
+            const tdDate = document.createElement('td');
+            tdDate.textContent = `${day} (${weekday})`;
+            tr.appendChild(tdDate);
+
+            let countTotal = 0;
+            MEALS.forEach(meal => {
+              let cnt = 0;
+              for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+                if (k(day, m, meal) in data && data[k(day, m, meal)]) cnt++;
+              }
+              const td = document.createElement('td');
+              td.textContent = cnt;
+              tr.appendChild(td);
+              countTotal += cnt;
+            });
+
+            const tdTotal = document.createElement('td');
+            tdTotal.textContent = countTotal;
+            if (day === todayNum()) {
+              tr.classList.add('today-row');
+              tdTotal.classList.add('today-total');
+            }
+            tr.appendChild(tdTotal);
+            tbody.appendChild(tr);
+          }
+        });
+      }
+
+      // Render Calculation
+      function renderMemberCalc() {
+        loadData((data) => {
+          const tbody = document.getElementById('memCalcBody');
+          tbody.innerHTML = '';
+          let sl = 1;
+          
+          for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+            const tr = document.createElement('tr');
+            
+            // Serial
+            const tdSl = document.createElement('td');
+            tdSl.textContent = sl++;
+            tr.appendChild(tdSl);
+            
+            // Name
+            const tdName = document.createElement('td');
+            tdName.textContent = MEMBER_NAMES[m-1];
+            tr.appendChild(tdName);
+            
+            // Meals (weighted)
+            let totalMeals = 0;
+            for (let d = 1; d <= DAYS; d++) {
+              MEALS.forEach(meal => {
+                if (k(d, m, meal) in data && data[k(d, m, meal)]) {
+                  totalMeals += (meal === 'Breakfast') ? 0.5 : 1;
+                }
+              });
+            }
+            const tdMeals = document.createElement('td');
+            tdMeals.textContent = totalMeals.toFixed(1);
+            tr.appendChild(tdMeals);
+            
+            // Rate Input
+            const tdRate = document.createElement('td');
+            const ri = document.createElement('input');
+            ri.type = 'number';
+            ri.value = 0;
+            ri.addEventListener('change', updateCalcRows);
+            tdRate.appendChild(ri);
+            tr.appendChild(tdRate);
+            
+            // Amount
+            const tdAmount = document.createElement('td');
+            tdAmount.className = 'amount';
+            tdAmount.textContent = '0.00';
+            tr.appendChild(tdAmount);
+            
+            // Other Input
+            const tdOther = document.createElement('td');
+            const oi = document.createElement('input');
+            oi.type = 'number';
+            oi.value = 0;
+            oi.addEventListener('change', updateCalcRows);
+            tdOther.appendChild(oi);
+            tr.appendChild(tdOther);
+            
+            // Total
+            const tdTotal = document.createElement('td');
+            tdTotal.className = 'total';
+            tdTotal.textContent = '0.00';
+            tr.appendChild(tdTotal);
+            
+            // Bazar Input
+            const tdBazar = document.createElement('td');
+            const bi = document.createElement('input');
+            bi.type = 'number';
+            bi.value = 0;
+            bi.addEventListener('change', updateCalcRows);
+            tdBazar.appendChild(bi);
+            tr.appendChild(tdBazar);
+            
+            // Balance
+            const tdBal = document.createElement('td');
+            tdBal.className = 'balance';
+            tdBal.textContent = '0.00';
+            tr.appendChild(tdBal);
+            
+            tbody.appendChild(tr);
+          }
+
+          function updateCalcRows() {
+            const rows = tbody.querySelectorAll('tr');
+            rows.forEach(row => {
+              const meals = parseFloat(row.querySelector('td:nth-child(3)').textContent) || 0;
+              const rate = parseFloat(row.querySelector('td:nth-child(4) input').value) || 0;
+              const other = parseFloat(row.querySelector('td:nth-child(6) input').value) || 0;
+              const bazar = parseFloat(row.querySelector('td:nth-child(8) input').value) || 0;
+              
+              const amount = meals * rate;
+              row.querySelector('.amount').textContent = amount.toFixed(2);
+              
+              const tot = amount + other;
+              row.querySelector('.total').textContent = tot.toFixed(2);
+              
+              row.querySelector('.balance').textContent = (tot - bazar).toFixed(2);
+            });
+          }
+          
+          updateCalcRows();
+        });
+      }
+
+      // Initial Renders
+      renderMemberDailyCount();
+      renderMemberCalc();
+
+      // Periodic Updates
+      setInterval(() => {
+        if (!document.getElementById('memberUI').classList.contains('hidden')) {
+          renderMemberDailyCount();
+          renderMemberCalc();
+        }
+      }, 5000);
+    }
+
+    /* ========== MANAGER UI ========== */
+    function initManagerUI() {
+      document.getElementById('managerUI').classList.remove('hidden');
+      
+      // Load Manager Name
+      loadManagerName((name) => {
+        document.getElementById('mgrSub').textContent = name;
+      });
+      
+      // Logout
+      document.getElementById('mgr_logout').addEventListener('click', () => location.reload());
+
+      // Notice Controls
+      document.getElementById('noticeControls').style.display = 'flex';
+      
+      document.getElementById('noticeSave').addEventListener('click', () => {
+        const v = document.getElementById('noticeInput').value || '';
+        saveNotice(v);
+        document.getElementById('noticeInput').value = '';
+        applyNoticeToAll();
+      });
+      
+      document.getElementById('noticeClear').addEventListener('click', () => {
+        if (confirm('Clear notice?')) {
+          saveNotice('');
+          document.getElementById('noticeInput').value = '';
+          applyNoticeToAll();
+        }
+      });
+
+      // Time Update
+      function updateMgrTime() {
+        const now = new Date();
+        document.getElementById('mgrTime').textContent = now.toLocaleTimeString('en-US', {hour12: false});
+        document.getElementById('mgrDate').textContent = now.toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'});
+        document.getElementById('mgrDay').textContent = now.toLocaleDateString('en-US', {weekday: 'long'});
+        document.getElementById('mgrMonth').textContent = now.toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
+      }
+      updateMgrTime();
+      setInterval(updateMgrTime, 1000);
+
+      // Name Change
+      document.getElementById('mgrChangeName').addEventListener('click', () => {
+        loadManagerName((currentName) => {
+          const newName = prompt('Enter new manager name:', currentName);
+          if (newName && newName.trim()) {
+            saveManagerName(newName.trim());
+            document.getElementById('mgrSub').textContent = newName.trim();
+          }
+        });
+      });
+
+      // Build Meal Table
+      const tbl = document.getElementById('mgrMealTable');
+      function buildMealTable() {
+        let thead = '<tr><th>Day</th>';
+        for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+          thead += `<th colspan="3">${MEMBER_NAMES[m-1]}</th>`;
+        }
+        thead += '<th>Day Total</th></tr><tr><td></td>';
+        for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+          thead += MEALS.map(meal => `<td>${meal[0]}</td>`).join('');
+        }
+        thead += '<td></td></tr>';
+        tbl.innerHTML = thead;
+
+        for (let d = 1; d <= DAYS; d++) {
+          const tr = document.createElement('tr');
+          const tdDay = document.createElement('td');
+          tdDay.textContent = `Day ${d}`;
+          tr.appendChild(tdDay);
+
+          for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+            MEALS.forEach(meal => {
+              const td = document.createElement('td');
+              const cb = document.createElement('input');
+              cb.type = 'checkbox';
+              cb.dataset.key = k(d, m, meal);
+              cb.addEventListener('change', function() {
+                const key = this.dataset.key;
+                loadData((data) => {
+                  if (this.checked) {
+                    data[key] = true;
+                  } else {
+                    delete data[key];
+                  }
+                  saveData(data);
+                });
+              });
+              td.appendChild(cb);
+              tr.appendChild(td);
+            });
+          }
+
+          const tdDayTotal = document.createElement('td');
+          tdDayTotal.className = 'day-total';
+          tdDayTotal.dataset.day = d;
+          tdDayTotal.textContent = '0.0';
+          tr.appendChild(tdDayTotal);
+          tbl.appendChild(tr);
+        }
+
+        // Footer with member totals
+        const ftr = document.createElement('tr');
+        ftr.className = 'member-total-row';
+        const lcell = document.createElement('td');
+        lcell.textContent = 'Member Totals';
+        ftr.appendChild(lcell);
+        
+        for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+          const td = document.createElement('td');
+          td.colSpan = 3;
+          td.className = 'member-total';
+          td.dataset.member = m;
+          td.textContent = '0.0';
+          ftr.appendChild(td);
+        }
+        
+        ftr.appendChild(document.createElement('td'));
+        tbl.appendChild(ftr);
+      }
+      buildMealTable();
+
+      // Render Manager Tables
+      function renderManagerTables() {
+        loadData((data) => {
+          // Set checkbox states
+          const inputs = tbl.querySelectorAll('input[type="checkbox"]');
+          inputs.forEach(inp => {
+            inp.checked = !!data[inp.dataset.key];
+          });
+
+          // Day totals
+          for (let d = 1; d <= DAYS; d++) {
+            let dayTotal = 0;
+            for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+              MEALS.forEach(meal => {
+                if (k(d, m, meal) in data && data[k(d, m, meal)]) {
+                  dayTotal += (meal === 'Breakfast') ? 0.5 : 1;
+                }
+              });
+            }
+            const cell = tbl.querySelector(`.day-total[data-day="${d}"]`);
+            if (cell) cell.textContent = dayTotal.toFixed(1);
+          }
+
+          // Member totals
+          for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+            let memTot = 0;
+            for (let d = 1; d <= DAYS; d++) {
+              MEALS.forEach(meal => {
+                if (k(d, m, meal) in data && data[k(d, m, meal)]) {
+                  memTot += (meal === 'Breakfast') ? 0.5 : 1;
+                }
+              });
+            }
+            const cell = tbl.querySelector(`.member-total[data-member="${m}"]`);
+            if (cell) cell.textContent = memTot.toFixed(1);
+          }
+
+          // Daily Count Table
+          const mtbody = document.getElementById('mgrDailyCountBody');
+          mtbody.innerHTML = '';
+          
+          for (let d = 1; d <= DAYS; d++) {
+            const tr = document.createElement('tr');
+            const dateObj = new Date((new Date()).getFullYear(), (new Date()).getMonth(), d);
+            const weekday = dateObj.toLocaleDateString(undefined, {weekday:'short'});
+            const tdDay = document.createElement('td');
+            tdDay.textContent = `${d} (${weekday})`;
+            tr.appendChild(tdDay);
+            
+            let countTotal = 0;
+            MEALS.forEach(meal => {
+              let cnt = 0;
+              for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+                if (k(d, m, meal) in data && data[k(d, m, meal)]) cnt++;
+              }
+              const td = document.createElement('td');
+              td.textContent = cnt;
+              tr.appendChild(td);
+              countTotal += cnt;
+            });
+            
+            const tdTotal = document.createElement('td');
+            tdTotal.textContent = countTotal;
+            if (d === todayNum()) {
+              tr.classList.add('today-row');
+              tdTotal.classList.add('today-total');
+            }
+            tr.appendChild(tdTotal);
+            mtbody.appendChild(tr);
+          }
+
+          // Calculation Table
+          const calcBody = document.getElementById('mgrCalcBody');
+          calcBody.innerHTML = '';
+          
+          const memberTotals = {};
+          for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+            let tot = 0;
+            for (let d = 1; d <= DAYS; d++) {
+              MEALS.forEach(meal => {
+                if (k(d, m, meal) in data && data[k(d, m, meal)]) {
+                  tot += (meal === 'Breakfast') ? 0.5 : 1;
+                }
+              });
+            }
+            memberTotals[m] = tot;
+          }
+          
+          for (let m = 1; m <= MEMBER_NAMES.length; m++) {
+            const tr = document.createElement('tr');
+            
+            // SL
+            const td1 = document.createElement('td');
+            td1.textContent = m;
+            tr.appendChild(td1);
+            
+            // Member
+            const td2 = document.createElement('td');
+            td2.textContent = MEMBER_NAMES[m-1];
+            tr.appendChild(td2);
+            
+            // Meal Count
+            const td3 = document.createElement('td');
+            td3.textContent = memberTotals[m].toFixed(1);
+            td3.className = 'highlight';
+            tr.appendChild(td3);
+            
+            // Rate Input
+            const td4 = document.createElement('td');
+            const rate = document.createElement('input');
+            rate.type = 'number';
+            rate.dataset.member = m;
+            rate.className = 'meal-rate';
+            rate.addEventListener('input', onRateOrOtherChange);
+            td4.appendChild(rate);
+            tr.appendChild(td4);
+            
+            // Multiply
+            const td5 = document.createElement('td');
+            td5.className = 'multiply-result highlight';
+            tr.appendChild(td5);
+            
+            // Other Input
+            const td6 = document.createElement('td');
+            const other = document.createElement('input');
+            other.type = 'number';
+            other.dataset.member = m;
+            other.className = 'other-charge';
+            other.addEventListener('input', onRateOrOtherChange);
+            td6.appendChild(other);
+            tr.appendChild(td6);
+            
+            // Sum
+            const td7 = document.createElement('td');
+            td7.className = 'sum-result highlight';
+            tr.appendChild(td7);
+            
+            // Bazar Input
+            const td8 = document.createElement('td');
+            const baz = document.createElement('input');
+            baz.type = 'number';
+            baz.dataset.member = m;
+            baz.className = 'bazar';
+            baz.addEventListener('input', updateCalculations);
+            td8.appendChild(baz);
+            tr.appendChild(td8);
+            
+            // Result
+            const td9 = document.createElement('td');
+            td9.className = 'final-result highlight';
+            tr.appendChild(td9);
+            
+            calcBody.appendChild(tr);
+          }
+          
+          updateCalculations();
+        });
+      }
+
+      // Calculation Helpers
+      function onRateOrOtherChange(e) {
+        const el = e.target;
+        const cls = el.className.split(' ')[0];
+        if (el.dataset.member === '1') {
+          document.querySelectorAll(`.${cls}`).forEach(inp => {
+            if (inp.dataset.member !== '1') inp.value = el.value;
+          });
+        }
+        updateCalculations();
+      }
+
+      function updateCalculations() {
+        let totalMultiply = 0, totalOther = 0, totalSum = 0, totalBazar = 0, totalResult = 0;
+        const rows = document.querySelectorAll('#mgrCalcBody tr');
+        
+        rows.forEach(row => {
+          const mealCount = parseFloat(row.querySelector('td:nth-child(3)').textContent) || 0;
+          const mealRate = parseFloat(row.querySelector('.meal-rate').value) || 0;
+          const otherCharge = parseFloat(row.querySelector('.other-charge').value) || 0;
+          const bazar = parseFloat(row.querySelector('.bazar').value) || 0;
+          
+          const multiply = mealCount * mealRate;
+          row.querySelector('.multiply-result').textContent = multiply.toFixed(2);
+          totalMultiply += multiply;
+          
+          totalOther += otherCharge;
+          
+          const sum = multiply + otherCharge;
+          row.querySelector('.sum-result').textContent = sum.toFixed(2);
+          totalSum += sum;
+          
+          totalBazar += bazar;
+          
+          const finalRes = sum - bazar;
+          row.querySelector('.final-result').textContent = finalRes.toFixed(2);
+          totalResult += finalRes;
+        });
+        
+        document.getElementById('mgr_totalMultiply').textContent = totalMultiply.toFixed(2);
+        document.getElementById('mgr_totalOther').textContent = totalOther.toFixed(2);
+        document.getElementById('mgr_totalSum').textContent = totalSum.toFixed(2);
+        document.getElementById('mgr_totalBazar').textContent = totalBazar.toFixed(2);
+        document.getElementById('mgr_totalResult').textContent = totalResult.toFixed(2);
+      }
+
+      // Reset Dialog
+      document.getElementById('mgrReset').addEventListener('click', () => {
+        document.getElementById('mgrPassDialog').style.display = 'block';
+        document.getElementById('mgrPass').value = '';
+        document.getElementById('mgrPassErr').style.display = 'none';
+      });
+      
+      document.getElementById('mgrPassCancel').addEventListener('click', () => {
+        document.getElementById('mgrPassDialog').style.display = 'none';
+      });
+      
+      document.getElementById('mgrPassOk').addEventListener('click', () => {
+        const v = document.getElementById('mgrPass').value || '';
+        if (v === RESET_PASSWORD) {
+          if (confirm('Are you sure to reset ALL data? This cannot be undone.')) {
+            database.ref('mealData').remove()
+              .then(() => {
+                localStorage.removeItem(STORAGE_KEY);
+                location.reload();
+              });
+          }
+        } else {
+          document.getElementById('mgrPassErr').style.display = 'block';
+        }
+      });
+
+      // Download PDF
+      document.getElementById('mgrDownload').addEventListener('click', () => {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFontSize(18);
+        doc.text('Meal Calculation Summary', 105, 15, {align: 'center'});
+        doc.setFontSize(12);
+        doc.text(`Date: ${new Date().toLocaleDateString()}`, 105, 25, {align: 'center'});
+
+        const headers = [["SL","Member","Meal Count","Meal Rate","Multiply","Other","Total","Bazar","Result"]];
+        const body = [];
+        
+        document.querySelectorAll('#mgrCalcBody tr').forEach((row, i) => {
+          body.push([
+            (i+1).toString(),
+            row.querySelector('td:nth-child(2)').textContent,
+            row.querySelector('td:nth-child(3)').textContent,
+            row.querySelector('.meal-rate').value || '0',
+            row.querySelector('.multiply-result').textContent,
+            row.querySelector('.other-charge').value || '0',
+            row.querySelector('.sum-result').textContent,
+            row.querySelector('.bazar').value || '0',
+            row.querySelector('.final-result').textContent
+          ]);
+        });
+        
+        body.push([
+          "","Total","","",
+          document.getElementById('mgr_totalMultiply').textContent,
+          document.getElementById('mgr_totalOther').textContent,
+          document.getElementById('mgr_totalSum').textContent,
+          document.getElementById('mgr_totalBazar').textContent,
+          document.getElementById('mgr_totalResult').textContent
+        ]);
+
+        doc.autoTable({
+          head: headers,
+          body: body,
+          startY: 30,
+          styles: {fontSize: 10, cellPadding: 3}
+        });
+        
+        doc.save('Meal_Calculation_Summary.pdf');
+      });
+
+      // Initial Render
+      renderManagerTables();
+
+      // Periodic Updates
+      setInterval(() => {
+        if (!document.getElementById('managerUI').classList.contains('hidden')) {
+          renderManagerTables();
+        }
+      }, 5000);
+    }
+
+    // Initialize Notice
+    loadNotice((notice) => {
+      document.getElementById('noticeInput').value = notice;
+      applyNoticeToAll();
+    });
+
+    // Window Events
+    window.addEventListener('resize', () => applyNoticeToAll());
+  </script>
+</body>
+</html>
